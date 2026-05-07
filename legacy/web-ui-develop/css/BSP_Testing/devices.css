@@ -1,0 +1,78 @@
+/* ===== Device blocks ===== */
+.device-block{
+  align-items: stretch;
+  justify-content: stretch;
+  height: 80%;
+  align-self: end;
+}
+
+.device-panel{
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.device-panel-title{
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+  text-align: center;
+}
+
+.device-list{
+  flex: 1;
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 0;
+  width: 100%;
+  min-height: 0;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  padding-bottom: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.device-list li{
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.device-option{
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.device-option.is-locked{
+  opacity: 0.45;
+}
+
+.device-option input:disabled{
+  cursor: not-allowed;
+}
+
+.device-list::-webkit-scrollbar{
+  width: 0;
+  height: 0;
+}

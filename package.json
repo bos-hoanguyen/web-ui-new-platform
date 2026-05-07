@@ -1,0 +1,11 @@
+{
+  "name": "web-ui-new-platform",
+  "private": true,
+  "packageManager": "pnpm@10.10.0",
+  "scripts": {
+    "bootstrap": "make bootstrap",
+    "build": "make build",
+    "test": "make test",
+    "validate": "make validate"
+  }
+}

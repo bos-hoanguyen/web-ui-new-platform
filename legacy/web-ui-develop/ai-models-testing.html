@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Models Testing</title>
+
+  <link rel="stylesheet" href="css/AI_Model_Testing/AI_layout.css?v=20260323-2">
+  <link rel="stylesheet" href="css/AI_Model_Testing/AI_components.css?v=20260323-4">
+  <style>
+    .auth-nav {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 9999;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 8px 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .auth-nav .current-user {
+      padding: 6px 12px;
+      color: #333;
+      font-weight: 600;
+      font-size: 13px;
+      background: #f0f2ff;
+      border-radius: 6px;
+      display: none;
+    }
+    .auth-nav .current-user.show {
+      display: block;
+    }
+    .auth-nav a, .auth-nav button {
+      padding: 6px 12px;
+      text-decoration: none;
+      color: #667eea;
+      font-weight: 500;
+      border-radius: 6px;
+      transition: background-color 0.2s;
+      background: none;
+      border: 1px solid #667eea;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .auth-nav a:hover, .auth-nav button:hover {
+      background-color: #f0f2ff;
+    }
+    .auth-nav .logout-btn {
+      background: #e74c3c;
+      color: white;
+      border-color: #e74c3c;
+    }
+    .auth-nav .logout-btn:hover {
+      background: #c0392b;
+    }
+  </style>
+</head>
+
+<body data-page="ai">
+  <div class="auth-nav">
+    <span class="current-user" data-current-user></span>
+    <a href="/">Dashboard</a>
+    <a href="/account">Account</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <script src="/js/auth-ui.js"></script>
+  <script>
+    initAuthNav();
+  </script>
+
+  <div class="switcher">
+    <div class="card" data-dashboard-target="bsp">BSP TESTING</div>
+    <div class="card active" data-dashboard-target="ai">AI MODELS TESTING</div>
+  </div>
+
+  <div class="container">
+    <div class="dashboard">
+      <div class="block main-block"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=20260323-9"></script>
+</body>
+</html>

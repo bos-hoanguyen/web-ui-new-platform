@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard</title>
+
+  <link rel="stylesheet" href="css/BSP_Testing/base.css?v=20260323-2">
+  <link rel="stylesheet" href="css/BSP_Testing/layout.css?v=20260323-3">
+  <link rel="stylesheet" href="css/BSP_Testing/components.css?v=20260323-4">
+  <link rel="stylesheet" href="css/BSP_Testing/history.css?v=20260316-1">
+  <link rel="stylesheet" href="css/BSP_Testing/test_status.css?v=20260313-2">
+  <link rel="stylesheet" href="css/BSP_Testing/running_testcase.css?v=20260313-3">
+  <link rel="stylesheet" href="css/BSP_Testing/devices.css">
+  <link rel="stylesheet" href="css/BSP_Testing/test_cases.css?v=20260309-5">
+  <style>
+    .auth-nav {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 9999;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 8px 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .auth-nav .current-user {
+      padding: 6px 12px;
+      color: #333;
+      font-weight: 600;
+      font-size: 13px;
+      background: #f0f2ff;
+      border-radius: 6px;
+      display: none;
+    }
+    .auth-nav .current-user.show {
+      display: block;
+    }
+    .auth-nav a, .auth-nav button {
+      padding: 6px 12px;
+      text-decoration: none;
+      color: #667eea;
+      font-weight: 500;
+      border-radius: 6px;
+      transition: background-color 0.2s;
+      background: none;
+      border: 1px solid #667eea;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .auth-nav a:hover, .auth-nav button:hover {
+      background-color: #f0f2ff;
+    }
+    .auth-nav .logout-btn {
+      background: #e74c3c;
+      color: white;
+      border-color: #e74c3c;
+    }
+    .auth-nav .logout-btn:hover {
+      background: #c0392b;
+    }
+  </style>
+</head>
+
+<body data-page="bsp">
+  <div class="auth-nav">
+    <span class="current-user" data-current-user></span>
+    <a href="/account">Account</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <script src="/js/auth-ui.js"></script>
+  <script>
+    initAuthNav();
+  </script>
+
+  <div class="switcher">
+    <div class="card active" data-dashboard-target="bsp">BSP TESTING</div>
+    <div class="card" data-dashboard-target="ai">AI MODELS TESTING</div>
+  </div>
+
+  <div class="container">
+    <div class="dashboard">
+
+        <div class="block history">
+          <div class="history-panel">
+            <div class="history-toolbar">
+              <div class="history-title">Test History</div>
+              <div class="history-search">
+                <input
+                  type="search"
+                  id="historySearchInput"
+                  class="history-search-input"
+                  placeholder="Search test run..."
+                  aria-label="Search test history"
+                >
+                <button type="button" id="historySearchClearBtn" class="history-search-clear" aria-label="Clear history search">X</button>
+              </div>
+            </div>
+            <div class="history-list" id="historyList"></div>
+          </div>
+        </div>
+
+        <!-- Row 1 -->
+        <div class="block test-status-block">
+          <div class="test-status-content">
+            <div class="test-status-header">
+              <div class="test-status-run-name" id="testStatusRunName"></div>
+              <div class="test-status-title" id="testStatusTitle"></div>
+            </div>
+
+            <div class="trend-pass-fail-circle" id="trendPassFailCircle" aria-hidden="true">
+              <div class="test-status-center">
+                <div class="test-status-total" id="testStatusTotal">0</div>
+                <div class="test-status-total-label">CASES</div>
+              </div>
+            </div>
+
+            <div class="test-status-info">
+              <div class="test-status-list">
+                <div class="test-status-item status-pass">
+                  <span class="test-status-count" id="statusPassCount">0</span>
+                  <span class="test-status-test-set">PASSED</span>
+                </div>
+
+                <div class="test-status-item status-fail">
+                  <span class="test-status-count" id="statusFailCount">0</span>
+                  <span class="test-status-test-set">FAILED</span>
+                </div>
+
+                <div class="test-status-item status-running">
+                  <span class="test-status-count" id="statusRunningCount">0</span>
+                  <span class="test-status-test-set">RUNNING</span>
+                </div>
+
+                <div class="test-status-item status-pending">
+                  <span class="test-status-count" id="statusPendingCount">0</span>
+                  <span class="test-status-test-set">PENDING</span>
+                </div>
+
+                <div class="test-status-item status-abort">
+                  <span class="test-status-count" id="statusAbortCount">0</span>
+                  <span class="test-status-test-set">ABORTED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="block" id="runningCasesBlock">
+          <div class="running-cases">
+            <div class="running-view" id="runListView">
+              <div class="selected-cases-panel">
+                <div class="selected-cases-title">Selected test cases</div>
+                <ul class="selected-cases-list" id="selectedCasesPreviewList">
+                  <li class="selected-cases-empty" id="selectedCasesEmpty">No selected test case</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="running-view" id="runHistoryView">
+              <div class="run-history-title">TEST RUN</div>
+              <div class="run-rows" id="runRowsContainer"></div>
+            </div>
+
+            <div class="running-view" id="runCasesView">
+              <div class="run-cases-header">
+                <button class="run-back-btn" id="runBackBtn" type="button">← Back</button>
+                <div class="run-cases-header-text">
+                  <div class="run-cases-title" id="runCasesTitle"></div>
+                  <div class="run-cases-subtitle" id="runCasesSubtitle"></div>
+                </div>
+              </div>
+
+              <ul class="run-cases-list" id="runCasesList"></ul>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="block wide" id="testCasesBlock">
+          <div class="test-cases">
+            <div class="test-cases-header">
+              <div class="select-test">
+                <test-set class="select-test-inline" for="testSetSelect">
+                  Select Test:
+                </test-set>
+                <select id="testSetSelect"></select>
+              </div>
+
+              <div class="test-selection-controls" id="testSelectionControls">
+                <label class="test-selection-control" for="selectVisibleCasesCheckbox">
+                  <input id="selectVisibleCasesCheckbox" type="checkbox" class="ui-checkbox">
+                  <span>Select all test cases</span>
+                </label>
+                <label class="test-selection-control" for="uploadCodebeamerCheckbox">
+                  <input id="uploadCodebeamerCheckbox" type="checkbox" class="ui-checkbox">
+                  <span>Upload result to CodeBeamer</span>
+                </label>
+              </div>
+
+              <div class="test-cases-actions">
+                <button class="btn-run" id="runButton" type="button">RUN</button>
+                <button class="btn-reset" id="resetButton" type="button">RESET</button>
+              </div>
+            </div>
+
+            <div class="test-cases-table-wrap">
+              <table class="test-cases-table">
+                <thead>
+                  <tr>
+                    <th class="testcases-select-col">Select</th>
+                    <th>IDs</th>
+                    <th>Test Cases</th>
+                    <th>Automation Status</th>
+                  </tr>
+                </thead>
+                <tbody id="testCasesBody">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3 -->
+        <div class="block device-block" id="boardsBlock">
+          <div class="device-panel">
+            <h2 class="device-panel-title">Boards</h2>
+            <ul class="device-list" id="boardsList"></ul>
+          </div>
+        </div>
+
+        <div class="block device-block" id="hostsBlock">
+          <div class="device-panel">
+            <h2 class="device-panel-title">Hosts</h2>
+            <ul class="device-list" id="hostsList"></ul>
+          </div>
+        </div>
+
+    </div>
+  </div>
+
+  <div class="run-dialog-overlay" id="runDialogOverlay" hidden>
+    <div class="run-dialog" role="dialog" aria-modal="true" aria-labelledby="runDialogTitle">
+      <div class="run-dialog-title" id="runDialogTitle">Create Test Run</div>
+
+      <div class="run-dialog-input-row">
+        <input
+          id="runDialogNameInput"
+          class="run-dialog-input"
+          type="text"
+          placeholder="Enter TEST RUN name..."
+          maxlength="120"
+        >
+        <button class="btn-run run-dialog-submit" id="runDialogSubmitBtn" type="button">RUN</button>
+      </div>
+
+      <div class="run-dialog-description-row">
+        <textarea
+          id="runDialogDescriptionInput"
+          class="run-dialog-description-input"
+          placeholder="Enter description for this TEST RUN..."
+          maxlength="300"
+        ></textarea>
+      </div>
+
+      <div class="run-dialog-user-row">
+        <select id="runDialogUserSelect" class="run-dialog-user-select">
+          <option value="">Select user...</option>
+        </select>
+      </div>
+
+      <div class="run-dialog-summary" id="runDialogSummary">
+        <div class="run-dialog-summary-line" id="runDialogCaseCount">Total test cases: 0</div>
+        <div class="run-dialog-summary-line" id="runDialogTarget">Board: -    |    Host: -</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=20260323-9"></script>
+</body>
+</html>

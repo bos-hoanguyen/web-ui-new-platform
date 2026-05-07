@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.env
+.venv
+.pytest_cache
+__pycache__
+playwright-report
+test-results
+*.log
+.vscode
+.idea
+.tools
+.tools
