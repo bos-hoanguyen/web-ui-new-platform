@@ -32,3 +32,9 @@ def test_activities_schema() -> None:
     payload = client.get("/api/activities").json()
     assert set(payload) == {"source", "reason", "activities"}
     assert isinstance(payload["activities"], list)
+
+
+def test_integrations_status_schema() -> None:
+    payload = client.get("/api/integrations/status").json()
+    assert set(payload) == {"source", "reason", "integrations"}
+    assert isinstance(payload["integrations"], list)

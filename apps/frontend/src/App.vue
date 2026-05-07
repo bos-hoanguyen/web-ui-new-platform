@@ -5,9 +5,16 @@ import {
   fetchActivities,
   fetchDashboardOverview,
   fetchDashboardSummary,
+  fetchIntegrationsStatus,
   fetchProjects,
 } from './api'
-import type { ActivityItem, OverviewCard, ProjectSummary, SummaryMetric } from './types'
+import type {
+  ActivityItem,
+  IntegrationStatusItem,
+  OverviewCard,
+  ProjectSummary,
+  SummaryMetric,
+} from './types'
 
 type SourceType = 'real' | 'fallback' | 'unavailable'
 
@@ -24,6 +31,12 @@ const summaryMetrics = ref<SummaryMetric[]>([])
 const summarySource = ref<SourceType>('fallback')
 const summaryLoading = ref(true)
 const summaryError = ref('')
+
+// --- Integrations status ---
+const integrations = ref<IntegrationStatusItem[]>([])
+const integrationsSource = ref<SourceType>('fallback')
+const integrationsLoading = ref(true)
+const integrationsError = ref('')
 
 // --- Projects ---
 const projects = ref<ProjectSummary[]>([])
@@ -44,11 +57,12 @@ function sourceLabel(source: SourceType): string {
 }
 
 onMounted(async () => {
-  const [overviewResult, summaryResult, projectsResult, activitiesResult] = await Promise.all([
+  const [overviewResult, summaryResult, projectsResult, activitiesResult, integrationsResult] = await Promise.all([
     fetchDashboardOverview(),
     fetchDashboardSummary(),
     fetchProjects(),
     fetchActivities(),
+    fetchIntegrationsStatus(),
   ])
 
   overviewCards.value = overviewResult.cards
@@ -72,6 +86,11 @@ onMounted(async () => {
   activitiesSource.value = activitiesResult.source
   activitiesError.value = activitiesResult.source === 'unavailable' ? activitiesResult.reason || '' : ''
   activitiesLoading.value = false
+
+  integrations.value = integrationsResult.integrations
+  integrationsSource.value = integrationsResult.source
+  integrationsError.value = integrationsResult.source === 'unavailable' ? integrationsResult.reason || '' : ''
+  integrationsLoading.value = false
 })
 </script>
 
@@ -214,6 +233,39 @@ onMounted(async () => {
           </div>
         </article>
       </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Integrations                                                         -->
+    <!-- ------------------------------------------------------------------ -->
+    <section id="integrations" class="panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Integrations</p>
+          <h2>External systems status</h2>
+        </div>
+        <span class="status-chip" :data-source="integrationsSource">{{ sourceLabel(integrationsSource) }}</span>
+      </div>
+
+      <p v-if="integrationsLoading" class="section-status" aria-live="polite">Loading integrations…</p>
+
+      <p v-else-if="integrationsError" class="section-status section-error" role="alert">
+        {{ integrationsError }}
+      </p>
+
+      <p v-else-if="integrations.length === 0" class="section-status section-empty">
+        No integration status available.
+      </p>
+
+      <ul v-else class="activity-list" aria-label="Integration status list">
+        <li v-for="item in integrations" :key="item.name" class="activity-item">
+          <div>
+            <h3>{{ item.name }}</h3>
+            <p>{{ item.reason || 'connected' }}</p>
+          </div>
+          <span class="status-chip" :data-source="item.source">{{ item.status }}</span>
+        </li>
+      </ul>
     </section>
 
     <!-- ------------------------------------------------------------------ -->

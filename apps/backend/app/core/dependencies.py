@@ -3,6 +3,7 @@ from fastapi import Cookie, Depends, HTTPException
 from app.adapters.codebeamer_adapter import CodebeamerAdapter
 from app.adapters.dut_adapter import DutAdapter
 from app.adapters.result_manager_adapter import ResultManagerAdapter
+from app.adapters.test_manager_adapter import TestManagerAdapter
 from app.core.config import settings
 from app.repositories.auth_repository import AuthRepository
 from app.repositories.database import User, get_db
@@ -32,6 +33,7 @@ def get_dashboard_service() -> DashboardService:
         dut_adapter=DutAdapter(),
         result_manager_adapter=ResultManagerAdapter(),
         codebeamer_adapter=CodebeamerAdapter(),
+        test_manager_adapter=TestManagerAdapter(),
     )
 
 
@@ -45,3 +47,7 @@ def get_dut_adapter() -> DutAdapter:
 
 def get_result_manager_adapter() -> ResultManagerAdapter:
     return ResultManagerAdapter()
+
+
+def get_test_manager_adapter() -> TestManagerAdapter:
+    return TestManagerAdapter()

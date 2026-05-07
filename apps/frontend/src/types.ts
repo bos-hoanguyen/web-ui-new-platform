@@ -66,3 +66,18 @@ export interface ActivitiesList {
   reason?: string | null
   activities: ActivityItem[]
 }
+
+export interface IntegrationStatusItem {
+  name: string
+  status: 'ok' | 'fallback' | 'unavailable'
+  source: 'real' | 'fallback' | 'unavailable'
+  reason?: string | null
+  upstreamUrl?: string | null
+  upstreamStatusCode?: number | null
+}
+
+export interface IntegrationsStatus {
+  source: 'real' | 'fallback' | 'unavailable'
+  reason?: string | null
+  integrations: IntegrationStatusItem[]
+}

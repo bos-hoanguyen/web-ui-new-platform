@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from app.adapters.codebeamer_adapter import CodebeamerAdapter
 from app.adapters.dut_adapter import DutAdapter
 from app.adapters.result_manager_adapter import ResultManagerAdapter
+from app.adapters.test_manager_adapter import TestManagerAdapter
 from sqlalchemy.exc import OperationalError
 
 from app.repositories.database import SessionLocal, User, init_db
@@ -11,6 +12,8 @@ from app.schemas.dashboard import (
     ActivityItem,
     DashboardOverviewResponse,
     DashboardSummaryResponse,
+    IntegrationStatusItem,
+    IntegrationsStatusResponse,
     OverviewCard,
     PlatformOverviewResponse,
     ProjectSummary,
@@ -25,10 +28,12 @@ class DashboardService:
         dut_adapter: DutAdapter,
         result_manager_adapter: ResultManagerAdapter,
         codebeamer_adapter: CodebeamerAdapter,
+        test_manager_adapter: TestManagerAdapter,
     ):
         self.dut_adapter = dut_adapter
         self.result_manager_adapter = result_manager_adapter
         self.codebeamer_adapter = codebeamer_adapter
+        self.test_manager_adapter = test_manager_adapter
 
     async def get_overview(self) -> DashboardOverviewResponse:
         devices = await self.dut_adapter.get_devices()
@@ -184,6 +189,70 @@ class DashboardService:
             activity=activities.activities,
         )
 
+    async def get_integrations_status(self, jira_token: str | None = None) -> IntegrationsStatusResponse:
+        devices = await self.dut_adapter.get_devices()
+        runs = await self.result_manager_adapter.get_test_runs()
+        test_sets = await self.codebeamer_adapter.get_test_sets()
+        test_manager_probe = await self.test_manager_adapter.get_pollux_date_id("__healthcheck__")
+
+        db_ok, db_reason = self._database_health()
+        database_item = IntegrationStatusItem(
+            name="database",
+            status="ok" if db_ok else "fallback",
+            source="real" if db_ok else "fallback",
+            reason=db_reason,
+            upstreamUrl="sqlite:///apps/backend/auth.db",
+            upstreamStatusCode=200 if db_ok else None,
+        )
+
+        jira_source = "real" if jira_token else "fallback"
+        jira_reason = None if jira_token else "jira token not configured"
+        jira_item = IntegrationStatusItem(
+            name="jira",
+            status="ok" if jira_source == "real" else "fallback",
+            source=jira_source,
+            reason=jira_reason,
+            upstreamUrl=None,
+            upstreamStatusCode=None,
+        )
+
+        integrations = [
+            database_item,
+            self._integration_item(
+                "result-manager",
+                runs.source,
+                runs.reason,
+                getattr(runs, "upstream_url", None),
+                getattr(runs, "upstream_status_code", None),
+            ),
+            self._integration_item(
+                "test-manager",
+                test_manager_probe.source,
+                test_manager_probe.reason,
+                getattr(test_manager_probe, "upstream_url", None),
+                getattr(test_manager_probe, "upstream_status_code", None),
+            ),
+            self._integration_item(
+                "codebeamer",
+                test_sets.source,
+                test_sets.reason,
+                getattr(test_sets, "upstream_url", None),
+                getattr(test_sets, "upstream_status_code", None),
+            ),
+            jira_item,
+        ]
+
+        source, reason = self._merge_sources(
+            [item.source for item in integrations],
+            [item.reason for item in integrations],
+        )
+
+        # Promote DUT/board availability into database health reason if DUT is unavailable.
+        if devices.source != "real" and database_item.reason is None:
+            database_item.reason = devices.reason
+
+        return IntegrationsStatusResponse(source=source, reason=reason, integrations=integrations)
+
     @staticmethod
     def _merge_sources(sources: list[str], reasons: list[str | None]) -> tuple[str, str | None]:
         if all(item == "real" for item in sources):
@@ -192,6 +261,39 @@ class DashboardService:
         if any(item == "unavailable" for item in sources):
             return "unavailable", "; ".join(filtered) if filtered else "upstream unavailable"
         return "fallback", "; ".join(filtered) if filtered else "upstream unavailable"
+
+    @staticmethod
+    def _integration_item(
+        name: str,
+        source: str,
+        reason: str | None,
+        upstream_url: str | None,
+        upstream_status_code: int | None,
+    ) -> IntegrationStatusItem:
+        if source == "real":
+            status = "ok"
+        elif source == "unavailable":
+            status = "unavailable"
+        else:
+            status = "fallback"
+        return IntegrationStatusItem(
+            name=name,
+            status=status,
+            source=source,
+            reason=reason,
+            upstreamUrl=upstream_url,
+            upstreamStatusCode=upstream_status_code,
+        )
+
+    @staticmethod
+    def _database_health() -> tuple[bool, str | None]:
+        init_db()
+        with SessionLocal() as db:
+            try:
+                db.query(User).count()
+            except OperationalError:
+                return False, "database unavailable"
+        return True, None
 
     @staticmethod
     def _count_users() -> int:

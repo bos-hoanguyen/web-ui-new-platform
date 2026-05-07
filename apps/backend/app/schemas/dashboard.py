@@ -68,3 +68,18 @@ class PlatformOverviewResponse(BaseModel):
     summary: list[SummaryMetric]
     projects: list[ProjectSummary]
     activity: list[ActivityItem]
+
+
+class IntegrationStatusItem(BaseModel):
+    name: str
+    status: Literal["ok", "fallback", "unavailable"]
+    source: SourceType
+    reason: str | None = None
+    upstreamUrl: str | None = None
+    upstreamStatusCode: int | None = None
+
+
+class IntegrationsStatusResponse(BaseModel):
+    source: SourceType
+    reason: str | None = None
+    integrations: list[IntegrationStatusItem]

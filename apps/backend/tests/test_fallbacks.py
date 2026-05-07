@@ -22,11 +22,20 @@ class _NoopCodebeamerAdapter:
         return type("Result", (), {"source": "fallback", "reason": "upstream unavailable", "data": {"test_sets": []}})()
 
 
+class _NoopTestManagerAdapter:
+    async def get_pollux_date_id(self, test_run_name: str, board: str | None = None, host: str | None = None):
+        _ = test_run_name
+        _ = board
+        _ = host
+        return type("Result", (), {"source": "fallback", "reason": "upstream unavailable", "data": {"date_id": ""}})()
+
+
 def _override_dashboard_service() -> DashboardService:
     return DashboardService(
         dut_adapter=_NoopAdapter(),
         result_manager_adapter=_NoopResultAdapter(),
         codebeamer_adapter=_NoopCodebeamerAdapter(),
+        test_manager_adapter=_NoopTestManagerAdapter(),
     )
 
 
@@ -55,3 +64,15 @@ def test_result_manager_fallback_behavior() -> None:
     assert payload["source"] in {"fallback", "unavailable"}
     assert payload["reason"] == "upstream unavailable"
     assert payload["activities"] == []
+
+
+def test_integrations_status_endpoint_fallback_behavior() -> None:
+    app.dependency_overrides[get_dashboard_service] = _override_dashboard_service
+    response = client.get("/api/integrations/status")
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["source"] in {"fallback", "unavailable"}
+    integration_names = {item["name"] for item in payload["integrations"]}
+    assert {"database", "result-manager", "test-manager", "codebeamer", "jira"}.issubset(integration_names)

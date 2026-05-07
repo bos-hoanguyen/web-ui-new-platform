@@ -94,6 +94,15 @@ const mockActivities = {
   ],
 }
 
+const mockIntegrations = {
+  source: 'real',
+  reason: null,
+  integrations: [
+    { name: 'database', status: 'ok', source: 'real', reason: null },
+    { name: 'result-manager', status: 'fallback', source: 'fallback', reason: 'upstream unavailable' },
+  ],
+}
+
 function mockFetch() {
   vi.stubGlobal(
     'fetch',
@@ -109,6 +118,9 @@ function mockFetch() {
       }
       if (String(url).includes('/api/activities')) {
         return { ok: true, json: async () => mockActivities }
+      }
+      if (String(url).includes('/api/integrations/status')) {
+        return { ok: true, json: async () => mockIntegrations }
       }
       return { ok: false, json: async () => ({}) }
     }),
@@ -175,6 +187,9 @@ describe('App', () => {
         if (String(url).includes('/api/activities')) {
           return { ok: true, json: async () => mockActivities }
         }
+        if (String(url).includes('/api/integrations/status')) {
+          return { ok: true, json: async () => mockIntegrations }
+        }
         return { ok: false, json: async () => ({}) }
       }),
     )
@@ -185,6 +200,7 @@ describe('App', () => {
     expect(await screen.findByText('Active workspaces')).toBeInTheDocument()
     expect(await screen.findByText('Backend contract published')).toBeInTheDocument()
     // Projects section should show unavailable message or empty state
-    expect(await screen.findByText(/upstream unavailable/i)).toBeInTheDocument()
+    const errorMessages = await screen.findAllByText(/upstream unavailable/i)
+    expect(errorMessages.length).toBeGreaterThan(0)
   })
 })

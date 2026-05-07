@@ -2,6 +2,7 @@ import type {
   ActivitiesList,
   DashboardOverview,
   DashboardSummary,
+  IntegrationsStatus,
   PlatformOverview,
   ProjectsList,
 } from './types'
@@ -85,4 +86,12 @@ export async function fetchActivities(): Promise<ActivitiesList> {
     reason: 'upstream unavailable',
     activities: [],
   }) as Promise<ActivitiesList>
+}
+
+export async function fetchIntegrationsStatus(): Promise<IntegrationsStatus> {
+  return fetchJsonOrFallback('/api/integrations/status', {
+    source: 'fallback',
+    reason: 'upstream unavailable',
+    integrations: [],
+  }) as Promise<IntegrationsStatus>
 }

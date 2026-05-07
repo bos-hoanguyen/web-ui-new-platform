@@ -1,36 +1,72 @@
-import httpx
-
 from app.adapters.base import AdapterResult
+from app.adapters.http_utils import build_fallback_result, get_json_with_candidates
 from app.core.config import settings
 
 
 class DutAdapter:
     async def get_devices(self) -> AdapterResult:
-        boards_url = f"{settings.dut_base_url}{settings.dut_boards_path}"
-        hosts_url = f"{settings.dut_base_url}{settings.dut_hosts_path}"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                boards_resp, hosts_resp = await client.get(boards_url), await client.get(hosts_url)
-            boards_resp.raise_for_status()
-            hosts_resp.raise_for_status()
-            boards_payload = boards_resp.json()
-            hosts_payload = hosts_resp.json()
+        boards_payload, boards_url, boards_status, boards_reason = await get_json_with_candidates(
+            service="database",
+            base_url=settings.dut_base_url,
+            paths=[settings.dut_boards_path],
+            timeout=settings.http_timeout,
+        )
+        hosts_payload, hosts_url, hosts_status, hosts_reason = await get_json_with_candidates(
+            service="database",
+            base_url=settings.dut_base_url,
+            paths=[settings.dut_hosts_path],
+            timeout=settings.http_timeout,
+        )
 
-            boards = self._extract_list(boards_payload, ["items", "data", "results", "boards"])
-            hosts = self._extract_list(hosts_payload, ["items", "data", "results", "hosts"])
-            return AdapterResult(source="real", data={"boards": boards, "hosts": hosts})
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"boards": [], "hosts": [], "error": str(exc)})
+        if boards_payload is None or hosts_payload is None:
+            return build_fallback_result(
+                service="database",
+                reason=boards_reason or hosts_reason or "upstream unavailable",
+                data={"boards": [], "hosts": []},
+                url=boards_url or hosts_url,
+                status_code=boards_status or hosts_status,
+            )
+
+        boards = self._extract_list(boards_payload, ["items", "data", "results", "boards"])
+        hosts = self._extract_list(hosts_payload, ["items", "data", "results", "hosts"])
+        return AdapterResult(
+            service="database",
+            source="real",
+            data={"boards": boards, "hosts": hosts},
+            upstream_url=boards_url,
+            upstream_status_code=boards_status,
+        )
 
     async def get_board_detail(self, board_id: str) -> AdapterResult:
-        url = f"{settings.dut_base_url}{settings.dut_boards_path.rstrip('/')}/{board_id}"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            return AdapterResult(source="real", data=response.json())
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"id": board_id, "error": str(exc)})
+        payload, url, status, reason = await get_json_with_candidates(
+            service="database",
+            base_url=settings.dut_base_url,
+            paths=[f"{settings.dut_boards_path.rstrip('/')}/{board_id}"],
+            timeout=settings.http_timeout,
+        )
+        if payload is None:
+            return build_fallback_result(
+                service="database",
+                reason=reason or "upstream unavailable",
+                data={"id": board_id},
+                url=url,
+                status_code=status,
+            )
+        if isinstance(payload, dict):
+            return AdapterResult(
+                service="database",
+                source="real",
+                data=payload,
+                upstream_url=url,
+                upstream_status_code=status,
+            )
+        return AdapterResult(
+            service="database",
+            source="real",
+            data={"item": payload},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     @staticmethod
     def _extract_list(payload: object, keys: list[str]) -> list:

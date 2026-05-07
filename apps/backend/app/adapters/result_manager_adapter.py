@@ -1,22 +1,34 @@
-import httpx
-
 from app.adapters.base import AdapterResult
+from app.adapters.http_utils import build_fallback_result, get_json_with_candidates
 from app.core.config import settings
 
 
 class ResultManagerAdapter:
     async def get_test_runs(self) -> AdapterResult:
-        url = f"{settings.results_manager_url}{settings.results_manager_test_runs_path}"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            payload = response.json()
-            rows = self._extract_rows(payload)
-            rows = [item for item in rows if str(item.get("test_run_name") or "").strip()]
-            return AdapterResult(source="real", data={"runs": rows})
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"runs": [], "error": str(exc)})
+        payload, url, status, reason = await get_json_with_candidates(
+            service="result-manager",
+            base_url=settings.results_manager_url,
+            paths=settings.results_manager_test_runs_paths,
+            timeout=settings.http_timeout,
+        )
+        if payload is None:
+            return build_fallback_result(
+                service="result-manager",
+                reason=reason or "upstream unavailable",
+                data={"runs": []},
+                url=url,
+                status_code=status,
+            )
+
+        rows = self._extract_rows(payload)
+        rows = [item for item in rows if str(item.get("test_run_name") or "").strip()]
+        return AdapterResult(
+            service="result-manager",
+            source="real",
+            data={"runs": rows},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     @staticmethod
     def _extract_rows(payload: object) -> list[dict]:

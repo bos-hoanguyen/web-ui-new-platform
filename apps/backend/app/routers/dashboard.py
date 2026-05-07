@@ -1,13 +1,16 @@
 from fastapi import APIRouter, Depends
 
+from app.core.dependencies import get_current_user
 from app.core.dependencies import get_dashboard_service
 from app.schemas.dashboard import (
     ActivitiesResponse,
     DashboardOverviewResponse,
     DashboardSummaryResponse,
+    IntegrationsStatusResponse,
     PlatformOverviewResponse,
     ProjectsResponse,
 )
+from app.repositories.database import User
 from app.services.dashboard_service import DashboardService
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
@@ -36,3 +39,12 @@ async def projects(service: DashboardService = Depends(get_dashboard_service)) -
 @router.get("/activities", response_model=ActivitiesResponse)
 async def activities(service: DashboardService = Depends(get_dashboard_service)) -> ActivitiesResponse:
     return await service.get_activities()
+
+
+@router.get("/integrations/status", response_model=IntegrationsStatusResponse)
+async def integrations_status(
+    current_user: User | None = Depends(get_current_user),
+    service: DashboardService = Depends(get_dashboard_service),
+) -> IntegrationsStatusResponse:
+    jira_token = current_user.jira_token if current_user else None
+    return await service.get_integrations_status(jira_token=jira_token)

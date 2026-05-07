@@ -1,68 +1,161 @@
-import httpx
-
 from app.adapters.base import AdapterResult
+from app.adapters.http_utils import build_fallback_result, get_json_with_candidates
 from app.core.config import settings
 
 
 class CodebeamerAdapter:
     async def get_test_sets(self) -> AdapterResult:
-        url = f"{settings.app_backend_url}{settings.cb_test_sets_path}?test_set_id=238839&page_size=500"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            payload = response.json()
-            return AdapterResult(source="real", data={"test_sets": self._extract_rows(payload)})
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"test_sets": [], "error": str(exc)})
+        payload, url, status, reason = await get_json_with_candidates(
+            service="codebeamer",
+            base_url=settings.app_backend_url,
+            paths=settings.cb_test_sets_paths,
+            timeout=settings.http_timeout,
+            params={"test_set_id": settings.cb_test_set_tracker_id, "page_size": 500},
+        )
+        if payload is None:
+            return build_fallback_result(
+                service="codebeamer",
+                reason=reason or "upstream unavailable",
+                data={"test_sets": []},
+                url=url,
+                status_code=status,
+            )
+        return AdapterResult(
+            service="codebeamer",
+            source="real",
+            data={"test_sets": self._extract_rows(payload)},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     async def get_test_set_items(self, test_set_id: int) -> AdapterResult:
-        url = f"{settings.app_backend_url}{settings.cb_test_set_items_path}?test_set_id={test_set_id}"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            return AdapterResult(source="real", data=response.json())
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"items": [], "error": str(exc)})
+        payload, url, status, reason = await get_json_with_candidates(
+            service="codebeamer",
+            base_url=settings.app_backend_url,
+            paths=settings.cb_test_set_items_paths,
+            timeout=settings.http_timeout,
+            params={"test_set_id": test_set_id},
+        )
+        if payload is None:
+            return build_fallback_result(
+                service="codebeamer",
+                reason=reason or "upstream unavailable",
+                data={"items": []},
+                url=url,
+                status_code=status,
+            )
+        if isinstance(payload, dict):
+            return AdapterResult(
+                service="codebeamer",
+                source="real",
+                data=payload,
+                upstream_url=url,
+                upstream_status_code=status,
+            )
+        return AdapterResult(
+            service="codebeamer",
+            source="real",
+            data={"items": payload},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     async def get_tracker_children(self, page: int, page_size: int) -> AdapterResult:
-        url = (
-            f"{settings.app_backend_url}{settings.cb_trackers_children_path}"
-            f"?tracker_id=238730&page={page}&page_size={page_size}"
+        payload, url, status, reason = await get_json_with_candidates(
+            service="codebeamer",
+            base_url=settings.app_backend_url,
+            paths=settings.cb_trackers_children_paths,
+            timeout=settings.http_timeout,
+            params={"tracker_id": settings.cb_feature_tracker_id, "page": page, "page_size": page_size},
         )
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            return AdapterResult(source="real", data=response.json())
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"items": [], "error": str(exc)})
+        if payload is None:
+            return build_fallback_result(
+                service="codebeamer",
+                reason=reason or "upstream unavailable",
+                data={"items": []},
+                url=url,
+                status_code=status,
+            )
+        if isinstance(payload, dict):
+            return AdapterResult(
+                service="codebeamer",
+                source="real",
+                data=payload,
+                upstream_url=url,
+                upstream_status_code=status,
+            )
+        return AdapterResult(
+            service="codebeamer",
+            source="real",
+            data={"items": payload},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     async def get_item_children(self, item_id: int, page: int, page_size: int) -> AdapterResult:
-        url = (
-            f"{settings.app_backend_url}{settings.cb_items_children_path}"
-            f"?item_id={item_id}&page={page}&page_size={page_size}"
+        payload, url, status, reason = await get_json_with_candidates(
+            service="codebeamer",
+            base_url=settings.app_backend_url,
+            paths=settings.cb_items_children_paths,
+            timeout=settings.http_timeout,
+            params={"item_id": item_id, "page": page, "page_size": page_size},
         )
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            return AdapterResult(source="real", data=response.json())
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"items": [], "error": str(exc)})
+        if payload is None:
+            return build_fallback_result(
+                service="codebeamer",
+                reason=reason or "upstream unavailable",
+                data={"items": []},
+                url=url,
+                status_code=status,
+            )
+        if isinstance(payload, dict):
+            return AdapterResult(
+                service="codebeamer",
+                source="real",
+                data=payload,
+                upstream_url=url,
+                upstream_status_code=status,
+            )
+        return AdapterResult(
+            service="codebeamer",
+            source="real",
+            data={"items": payload},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     async def get_testcase_statuses(self, automation_status: str | None = None) -> AdapterResult:
-        url = f"{settings.app_backend_url}{settings.web_support_testcases_path}"
-        if automation_status:
-            url += f"?automation_status={automation_status}"
-        try:
-            async with httpx.AsyncClient(timeout=settings.http_timeout) as client:
-                response = await client.get(url)
-            response.raise_for_status()
-            return AdapterResult(source="real", data=response.json())
-        except Exception as exc:
-            return AdapterResult(source="fallback", reason="upstream unavailable", data={"items": [], "error": str(exc)})
+        params = {"automation_status": automation_status} if automation_status else None
+        payload, url, status, reason = await get_json_with_candidates(
+            service="codebeamer",
+            base_url=settings.app_backend_url,
+            paths=settings.web_support_testcases_paths,
+            timeout=settings.http_timeout,
+            params=params,
+        )
+        if payload is None:
+            return build_fallback_result(
+                service="codebeamer",
+                reason=reason or "upstream unavailable",
+                data={"items": []},
+                url=url,
+                status_code=status,
+            )
+        if isinstance(payload, dict):
+            return AdapterResult(
+                service="codebeamer",
+                source="real",
+                data=payload,
+                upstream_url=url,
+                upstream_status_code=status,
+            )
+        return AdapterResult(
+            service="codebeamer",
+            source="real",
+            data={"items": payload},
+            upstream_url=url,
+            upstream_status_code=status,
+        )
 
     @staticmethod
     def _extract_rows(payload: object) -> list[dict]:

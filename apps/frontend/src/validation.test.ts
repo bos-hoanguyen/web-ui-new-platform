@@ -81,6 +81,15 @@ const mockActivities = {
   ],
 }
 
+const mockIntegrations = {
+  source: 'real',
+  reason: null,
+  integrations: [
+    { name: 'database', status: 'ok', source: 'real', reason: null },
+    { name: 'codebeamer', status: 'fallback', source: 'fallback', reason: 'upstream unavailable' },
+  ],
+}
+
 function stubAllEndpoints() {
   vi.stubGlobal(
     'fetch',
@@ -96,6 +105,9 @@ function stubAllEndpoints() {
       }
       if (String(url).includes('/api/activities')) {
         return { ok: true, json: async () => mockActivities }
+      }
+      if (String(url).includes('/api/integrations/status')) {
+        return { ok: true, json: async () => mockIntegrations }
       }
       return { ok: false, json: async () => ({}) }
     }),
@@ -153,7 +165,7 @@ describe('validation smoke checks', () => {
       vi.fn().mockImplementation(async (url: string) => {
         // Activities endpoint is down
         if (String(url).includes('/api/activities')) {
-          return { ok: false, json: async () => ({}) }
+          return { ok: false, status: 503, json: async () => ({}) }
         }
         if (String(url).includes('/api/dashboard/overview')) {
           return { ok: true, json: async () => mockDashboardOverview }
@@ -163,6 +175,9 @@ describe('validation smoke checks', () => {
         }
         if (String(url).includes('/api/projects')) {
           return { ok: true, json: async () => mockProjects }
+        }
+        if (String(url).includes('/api/integrations/status')) {
+          return { ok: true, json: async () => mockIntegrations }
         }
         return { ok: false, json: async () => ({}) }
       }),
@@ -175,6 +190,7 @@ describe('validation smoke checks', () => {
     expect(await screen.findByText('Platform Core')).toBeInTheDocument()
 
     // Failed section shows inline error — not a blank page
-    expect(await screen.findByText(/upstream unavailable/i)).toBeInTheDocument()
+    const errorMessages = await screen.findAllByText(/upstream unavailable/i)
+    expect(errorMessages.length).toBeGreaterThan(0)
   })
 })
