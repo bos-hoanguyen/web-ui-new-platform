@@ -1,0 +1,18 @@
+{
+  "board_id": "evk_22",
+  "pdu_port": "5",
+  "console_cpu": "yic72_cpu",
+  "console_rt_cpu": "yic72_cpu_rt640",
+  "console_m7": "yic72_safe_m7",
+  "console_rt_m7": "yic72_safe_rt640",
+  "protocol": "usb",
+  "rasp_ip": "172.16.21.12",
+  "rasp_user": "pi",
+  "rasp_password": "pi",
+  "rasp_power_port": 8001,
+  "rasp_port_cpu": 7000,
+  "rasp_port_rt_cpu": 7001,
+  "rasp_port_m7": 7002,
+  "rasp_port_rt_m7": 7003,
+  "id": "evk_22"
+}

@@ -79,11 +79,11 @@ export const testCases: TestCase[] = [
 ];
 
 export const devices: DeviceHost[] = [
-  { board: 'BOS-AURIX-01', status: 'Free', host: 'lab-host-03', owner: '-', last_used: '12m ago', capabilities: ['CAN', 'Boot', 'Power'] },
-  { board: 'BOS-S32G-02', status: 'Running', host: 'lab-host-04', owner: 'Hoa Nguyen', last_used: 'now', capabilities: ['CAN', 'Ethernet', 'QNX'] },
-  { board: 'BOS-J721E-03', status: 'Reserved', host: 'lab-host-05', owner: 'Automation', last_used: '5m ago', capabilities: ['AI Runtime', 'GPU'] },
+  { system: 'BSP Validation Cluster', board: 'BOS-AURIX-01', status: 'Free', host: 'lab-host-03', owner: '-', last_used: '12m ago', capabilities: ['CAN', 'Boot', 'Power'] },
+  { system: 'Powertrain Rig', board: 'BOS-S32G-02', status: 'Running', host: 'lab-host-04', owner: 'Hoa Nguyen', last_used: 'now', capabilities: ['CAN', 'Ethernet', 'QNX'] },
+  { system: 'AI Runtime Bench', board: 'BOS-J721E-03', status: 'Reserved', host: 'lab-host-05', owner: 'Automation', last_used: '5m ago', capabilities: ['AI Runtime', 'GPU'] },
   { board: 'BOS-AURIX-04', status: 'Offline', host: 'lab-host-02', owner: '-', last_used: '2d ago', capabilities: ['CAN', 'Memory'] },
-  { board: 'BOS-S32G-05', status: 'Free', host: 'lab-host-06', owner: '-', last_used: '44m ago', capabilities: ['Networking', 'QNX'] },
+  { system: 'Networking Regression Pod', board: 'BOS-S32G-05', status: 'Free', host: 'lab-host-06', owner: '-', last_used: '44m ago', capabilities: ['Networking', 'QNX'] },
 ];
 
 export const mockHome: DashboardHome = {

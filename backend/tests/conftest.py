@@ -296,6 +296,63 @@ def mock_devices_response():
 
 
 @pytest.fixture
+def mock_test_cases_with_steps_response():
+    """Mock Codebeamer test cases with steps data"""
+    return {
+        "page": 1,
+        "pageSize": 500,
+        "total": 2,
+        "items": [
+            {
+                "id": 80802,
+                "name": "BOOTING_01_01",
+                "type": {"name": "Test Case"},
+                "customFields": [
+                    {
+                        "fieldId": 1001,
+                        "name": "Automation Status",
+                        "values": [{"id": 1, "name": "Automated", "type": "ChoiceOptionReference"}],
+                        "type": "ChoiceFieldValue"
+                    },
+                    {
+                        "fieldId": 1002,
+                        "name": "Steps",
+                        "type": "TableFieldValue",
+                        "values": [
+                            [
+                                {"name": "Step", "values": [{"description": "Power on the device", "name": "Step 1"}]},
+                                {"name": "Expected Result", "values": [{"description": "Device boots successfully"}]}
+                            ],
+                            [
+                                {"name": "Step", "values": [{"description": "Check LED indicators", "name": "Step 2"}]},
+                                {"name": "Expected Result", "values": [{"description": "All LEDs are green"}]}
+                            ],
+                            [
+                                {"name": "Step", "values": [{"description": "Verify CAN communication", "name": "Step 3"}]},
+                                {"name": "Expected Result", "values": [{"description": "CAN bus is active"}]}
+                            ]
+                        ]
+                    }
+                ]
+            },
+            {
+                "id": 80803,
+                "name": "BOOTING_01_02",
+                "type": {"name": "Test Case"},
+                "customFields": [
+                    {
+                        "fieldId": 1001,
+                        "name": "Automation Status",
+                        "values": [{"id": 3, "name": "Non-Automatable", "type": "ChoiceOptionReference"}],
+                        "type": "ChoiceFieldValue"
+                    }
+                ]
+            }
+        ]
+    }
+
+
+@pytest.fixture
 def mock_execution_response():
     """Mock response from Pollux execution"""
     return {

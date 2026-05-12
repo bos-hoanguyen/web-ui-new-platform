@@ -1,0 +1,19 @@
+{
+  "board_id": "evk_3",
+  "pdu_port": "5",
+  "dram": "3200",
+  "console_cpu": "yic42_cpu",
+  "console_rt_cpu": "yic42_cpu_rt640",
+  "console_m7": "yic42_safe_m7",
+  "console_rt_m7": "yic42_safe_rt640",
+  "protocol": "usb",
+  "rasp_ip": "172.16.11.11",
+  "rasp_user": "raspberrypi",
+  "rasp_password": "qwer1234!",
+  "rasp_power_port": 8001,
+  "rasp_port_cpu": 7000,
+  "rasp_port_rt_cpu": 7001,
+  "rasp_port_m7": 7002,
+  "rasp_port_rt_m7": 7003,
+  "id": "evk_3"
+}

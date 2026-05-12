@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  dut-manager:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: dut-manager
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      # Mount configs directory from host for real-time updates
+      - ../dut_configs:/app/dut_configs
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=Asia/Seoul
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

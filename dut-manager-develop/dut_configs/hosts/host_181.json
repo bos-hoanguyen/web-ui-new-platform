@@ -1,0 +1,8 @@
+{
+    "host_id": "host_181",
+    "ip": "192.128.10.181",
+    "user": "bos",
+    "password": "fpga",
+    "pdu_port": "0",
+    "id": "host_181"
+}

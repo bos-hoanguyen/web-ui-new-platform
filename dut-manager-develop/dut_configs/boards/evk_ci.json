@@ -1,0 +1,19 @@
+{
+    "board_id": "evk_ci",
+    "pdu_port": "0",
+    "dram": "7500",
+    "console_cpu": "evkci_cpu",
+    "console_rt_cpu": "evkci_cpu_rt640",
+    "console_m7": "evkci_safe_m7",
+    "console_rt_m7": "evkci_safe_rt640",
+    "protocol": "usb",
+    "rasp_ip": "192.128.10.117",
+    "rasp_user": "pi",
+    "rasp_password": "pi",
+    "rasp_power_port": 8001,
+    "rasp_port_cpu": 7000,
+    "rasp_port_rt_cpu": 7001,
+    "rasp_port_m7": 7002,
+    "rasp_port_rt_m7": 7003,
+    "id": "evk_ci"
+}

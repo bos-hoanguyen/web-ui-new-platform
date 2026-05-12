@@ -181,6 +181,89 @@ def test_get_test_set_items_parses_custom_field_test_cases():
     assert item_map["80803"]["automation_status"] == "Non-Automatable"
 
 
+def test_get_test_set_items_extracts_steps_from_custom_field():
+    """Test that test case steps are extracted from custom field."""
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        codebeamer_base_url="http://cb.example",
+        cb_feature_tracker_id=238730,
+    )
+
+    test_set_item = {
+        "id": 200869,
+        "name": "FC RC6",
+        "customFields": [
+            {
+                "fieldId": 1000000,
+                "name": "Test Cases",
+                "values": [
+                    [{"fieldId": 1000001, "name": "Test Case", "values": [{"id": 80802, "name": "BOOTING_01_01"}]}],
+                ],
+            }
+        ],
+    }
+
+    tracker_page = {
+        "page": 1, "pageSize": 500, "total": 1,
+        "items": [
+            {
+                "id": 80802,
+                "name": "BOOTING_01_01",
+                "type": {"name": "Test Case"},
+                "customFields": [
+                    {
+                        "fieldId": 1001,
+                        "name": "Automation Status",
+                        "values": [{"id": 1, "name": "Automated"}],
+                        "type": "ChoiceFieldValue"
+                    },
+                    {
+                        "fieldId": 1002,
+                        "name": "Steps",
+                        "type": "TableFieldValue",
+                        "values": [
+                            [
+                                {"name": "Step", "values": [{"description": "Power on the device"}]},
+                                {"name": "Expected Result", "values": [{"description": "Device boots"}]}
+                            ],
+                            [
+                                {"name": "Step", "values": [{"description": "Check LED indicators"}]},
+                                {"name": "Expected Result", "values": [{"description": "LEDs are green"}]}
+                            ]
+                        ]
+                    }
+                ]
+            }
+        ],
+    }
+
+    async def _mock_cb_get(url: str, headers: dict, **kwargs):
+        if "/items/200869" in url:
+            return test_set_item
+        return tracker_page
+
+    try:
+        with patch("app.routers.codebeamer_proxy._cb_get", new=AsyncMock(side_effect=_mock_cb_get)):
+            response = client.get("/cc/test-sets/items-in-test-set-id?test_set_id=200869")
+    finally:
+        app.dependency_overrides.pop(get_settings, None)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert len(body["items"]) == 1
+    
+    item = body["items"][0]
+    assert item["id"] == "80802"
+    assert item["name"] == "BOOTING_01_01"
+    assert item["automation_status"] == "Automated"
+    
+    # Verify steps are extracted
+    assert "steps" in item
+    assert len(item["steps"]) == 2
+    assert "Power on the device" in item["steps"]
+    assert "Check LED indicators" in item["steps"]
+
+
 def test_get_test_set_items_returns_empty_for_no_cb():
     """When no CB URL is configured, endpoint returns empty list."""
     app.dependency_overrides[get_settings] = lambda: Settings(

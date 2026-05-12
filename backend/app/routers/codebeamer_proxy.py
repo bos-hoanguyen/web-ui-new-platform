@@ -125,6 +125,104 @@ def _custom_field(item: dict, *names: str) -> str:
     return ""
 
 
+def _extract_steps(item: dict) -> list[str]:
+    """
+    Extract test case steps from a Codebeamer item.
+    
+    Steps can be stored as:
+    1. Custom field named "Steps" or "Test Steps" (list or table)
+    2. In a nested "steps" or "stepList" field
+    3. Parsed from description as numbered items (1. ... 2. ... etc)
+    """
+    steps = []
+    
+    # Try to extract from custom field named "Steps" or "Test Steps"
+    for f in item.get("customFields") or []:
+        field_name = str(f.get("name") or "").lower()
+        if "step" in field_name:
+            # Handle table/list format (multiple values)
+            vals = f.get("values")
+            if vals:
+                if isinstance(vals, list):
+                    for val in vals:
+                        if isinstance(val, dict):
+                            # Extract step description from dict
+                            step_text = val.get("description") or val.get("name") or val.get("value") or ""
+                            if step_text and str(step_text).strip() not in ["Step", "Steps"]:
+                                steps.append(str(step_text).strip())
+                        elif isinstance(val, str):
+                            if val.strip() not in ["Step", "Steps"]:
+                                steps.append(val.strip())
+                        elif isinstance(val, list):
+                            # Handle nested list (e.g., table rows with multiple cells)
+                            # Each row is a list of cells
+                            for cell in val:
+                                if isinstance(cell, dict):
+                                    cell_name = str(cell.get("name") or "").lower()
+                                    # Only process cells that are steps, not expected results
+                                    if cell_name == "step" or (cell_name and "step" in cell_name and "expected" not in cell_name and "result" not in cell_name):
+                                        # Extract from values array of the cell
+                                        cell_values = cell.get("values", [])
+                                        if cell_values and isinstance(cell_values, list):
+                                            for cv in cell_values:
+                                                if isinstance(cv, dict):
+                                                    step_text = cv.get("description") or cv.get("name") or cv.get("value") or ""
+                                                    if step_text:
+                                                        steps.append(str(step_text).strip())
+                                                elif isinstance(cv, str):
+                                                    steps.append(cv.strip())
+                                elif isinstance(cell, str):
+                                    steps.append(cell.strip())
+                elif isinstance(vals, str):
+                    if vals.strip() not in ["Step", "Steps"]:
+                        steps.append(vals.strip())
+            # Also check "value" field
+            val = f.get("value")
+            if val and not steps:
+                if isinstance(val, str):
+                    # Parse numbered list format from string (1. ... 2. ... etc)
+                    for line in val.split("\n"):
+                        line = line.strip()
+                        if line:
+                            steps.append(line)
+                elif isinstance(val, dict):
+                    step_text = val.get("description") or val.get("name") or ""
+                    if step_text:
+                        steps.append(str(step_text).strip())
+    
+    # If no steps found in custom fields, try direct fields
+    if not steps:
+        # Try nested "steps" or "stepList" field
+        for key in ["steps", "stepList", "testSteps"]:
+            field_val = item.get(key)
+            if field_val:
+                if isinstance(field_val, list):
+                    for step in field_val:
+                        if isinstance(step, dict):
+                            step_text = step.get("description") or step.get("name") or step.get("value") or ""
+                            if step_text:
+                                steps.append(str(step_text).strip())
+                        elif isinstance(step, str):
+                            steps.append(step.strip())
+                elif isinstance(field_val, str):
+                    # Parse as newline-separated steps
+                    for line in field_val.split("\n"):
+                        line = line.strip()
+                        if line:
+                            steps.append(line)
+                break
+    
+    # Remove duplicates while preserving order
+    seen = set()
+    unique_steps = []
+    for step in steps:
+        if step not in seen:
+            seen.add(step)
+            unique_steps.append(step)
+    
+    return unique_steps
+
+
 def _is_test_case(item: dict) -> bool:
     """Heuristic: returns True when Codebeamer item type is a 'Test Case'."""
     type_obj = item.get("type")
@@ -156,6 +254,8 @@ def _normalize(item: dict, force_string_id: bool = False) -> dict:
     if not estimate and item.get("storyPoints") is not None:
         estimate = str(item["storyPoints"])
 
+    steps = _extract_steps(item)
+
     return {
         "id": item_id,
         "name": item.get("name") or "",
@@ -165,6 +265,7 @@ def _normalize(item: dict, force_string_id: bool = False) -> dict:
         "owner": owner,
         "estimate": estimate,
         "last_updated": item.get("modifiedAt") or item.get("updatedAt") or "",
+        "steps": steps if steps else None,
     }
 
 
@@ -311,13 +412,17 @@ async def get_test_set_items(
             _cb_query_tracker_items(settings.cb_feature_tracker_id, settings),
         )
 
-        # Build automation_status index keyed by numeric item ID.
+        # Build automation_status and steps indices keyed by numeric item ID.
         status_index: dict[int, str] = {}
+        steps_index: dict[int, list[str]] = {}
         for tc_item in all_tc_items:
             tc_id = tc_item.get("id")
             if tc_id is not None:
                 status = _custom_field(tc_item, "Automation Status", "automation_status")
                 status_index[int(tc_id)] = status
+                steps = _extract_steps(tc_item)
+                if steps:
+                    steps_index[int(tc_id)] = steps
 
         # Extract test case references from the "Test Cases" custom field.
         # Structure: customFields[name=="Test Cases"].values = list of rows,
@@ -333,7 +438,7 @@ async def get_test_set_items(
                         if tc_id is None:
                             continue
                         tc_id_int = int(tc_id)
-                        items.append({
+                        item: dict = {
                             "id": str(tc_id_int),
                             "name": tc_ref.get("name") or "",
                             "automation_status": status_index.get(tc_id_int, ""),
@@ -342,7 +447,10 @@ async def get_test_set_items(
                             "owner": "",
                             "estimate": "",
                             "last_updated": "",
-                        })
+                        }
+                        if tc_id_int in steps_index:
+                            item["steps"] = steps_index[tc_id_int]
+                        items.append(item)
             break
 
         return {"items": items, "total": len(items)}

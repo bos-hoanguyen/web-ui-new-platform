@@ -102,6 +102,7 @@ export interface CbItem {
   owner?: string;
   estimate?: string;
   last_updated?: string;
+  steps?: string[];
 }
 
 export interface CodebeamerComponentRoot {
@@ -111,6 +112,7 @@ export interface CodebeamerComponentRoot {
 }
 
 export interface DeviceHost {
+  system?: string;
   board: string;
   status: DeviceStatus;
   host: string;

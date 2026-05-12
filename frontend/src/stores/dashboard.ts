@@ -27,6 +27,8 @@ interface DashboardState {
   error: string | null;
 }
 
+const SYSTEM_FALLBACK = 'System not specified';
+
 function toIsoOrNow(value: unknown): string {
   const text = String(value ?? '').trim();
   if (!text) return new Date().toISOString();
@@ -107,6 +109,7 @@ function normalizeDevices(payload: unknown): DeviceHost[] {
 
   if (Array.isArray(body.items)) {
     return (body.items as Record<string, unknown>[]).map((item) => ({
+      system: String(item.system ?? item.system_name ?? item.systemName ?? SYSTEM_FALLBACK),
       board: String(item.board ?? item.id ?? '-'),
       status: String(item.status ?? 'Free') as DeviceHost['status'],
       host: String(item.host ?? '-'),
@@ -123,6 +126,7 @@ function normalizeDevices(payload: unknown): DeviceHost[] {
     const boardObj = typeof board === 'string' ? { id: board, is_used: false } : (board as Record<string, unknown>);
     const boardId = String(boardObj.id ?? boardObj.board ?? `BOARD-${index + 1}`);
     return {
+      system: String(boardObj.system ?? boardObj.system_name ?? boardObj.systemName ?? SYSTEM_FALLBACK),
       board: boardId,
       status: Boolean(boardObj.is_used) ? 'Running' : 'Free',
       host: String(hostsRaw[index] ?? hostsRaw[0] ?? '-'),

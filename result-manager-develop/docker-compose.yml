@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  results_manager:
+    build: .
+    container_name: test_results_manager
+    ports:
+      - "11002:11002"
+    env_file:
+      - .env
+    volumes:
+      - ./:/app # Hot reload for development
+    restart: unless-stopped

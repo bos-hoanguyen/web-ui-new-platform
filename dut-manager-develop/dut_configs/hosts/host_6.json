@@ -1,0 +1,8 @@
+{
+    "host_id": "host_6",
+    "ip": "172.16.11.6",
+    "user": "sqa",
+    "password": "qwer1234!",
+    "pdu_port": "2",
+    "id": "host_6"
+}

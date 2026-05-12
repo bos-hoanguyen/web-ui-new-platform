@@ -123,21 +123,31 @@ class Database:
 
     def authenticate(self, username: str, password: str) -> tuple[str, User] | None:
         normalized = username.strip().lower()
-        with self.connect() as connection:
-            row = connection.execute(
-                """
-                SELECT * FROM users
-                WHERE lower(username) = ? OR lower(email) = ? OR lower(name) = ?
-                """,
-                (normalized, normalized, normalized),
-            ).fetchone()
-            if row is None or not verify_password(password, row["password_salt"], row["password_hash"]):
-                return None
-            token = secrets.token_urlsafe(32)
-            now = _utc_now()
-            connection.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, row["id"], now))
-            connection.execute("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?", (now, now, row["id"]))
-            return token, self._row_to_user(row)
+        for attempt in range(2):
+            with self.connect() as connection:
+                try:
+                    row = connection.execute(
+                        """
+                        SELECT * FROM users
+                        WHERE lower(username) = ? OR lower(email) = ? OR lower(name) = ?
+                        """,
+                        (normalized, normalized, normalized),
+                    ).fetchone()
+                except sqlite3.OperationalError as error:
+                    if attempt == 0 and "no such table" in str(error).lower():
+                        self.initialize()
+                        continue
+                    raise
+
+                if row is None or not verify_password(password, row["password_salt"], row["password_hash"]):
+                    return None
+                token = secrets.token_urlsafe(32)
+                now = _utc_now()
+                connection.execute("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, row["id"], now))
+                connection.execute("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?", (now, now, row["id"]))
+                return token, self._row_to_user(row)
+
+        return None
 
     def register_user(self, username: str, name: str, email: str, password: str) -> tuple[str, User]:
         normalized_username = username.strip()

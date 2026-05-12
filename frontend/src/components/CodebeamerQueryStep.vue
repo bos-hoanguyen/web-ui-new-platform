@@ -1,39 +1,72 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { storeToRefs } from 'pinia';
 import { api } from '../services/api';
 import type { CbItem, CodebeamerComponentRoot, TestCase } from '../types/domain';
+import { sortAndFilterRows, type QuerySortColumn, type SortDirection } from './codebeamerTableSort';
+import { useCbQueryStore } from '../stores/cbQuery';
 
 const emit = defineEmits<{
   imported: [TestCase[]];
   'selection-changed': [string[]];
 }>();
 
-// Root options loaded once on mount
+// ── Persisted state (survives step navigation and page refresh via localStorage) ──
+const store = useCbQueryStore();
+const {
+  selectedRoot,
+  selectMode,
+  selectedFeature,
+  features,
+  rows,
+  checkedIds,
+  sortColumn,
+  sortDirection,
+  filterColumn,
+  filterValue,
+} = storeToRefs(store);
+
+// ── Ephemeral state (always fresh on mount) ──────────────────────────────────
 const testSets       = ref<Array<{ id: number; name: string }>>([]);
 const testComponents = ref<CodebeamerComponentRoot[]>([]);
 const loadingRoot    = ref(true);
 const rootError      = ref('');
 
-// Selection state (mirrors web-ui-develop/js/BSP_Testing/testCases.js)
-const selectedRoot    = ref('');        // 'set:<id>' | 'component:<id>'
-const selectMode      = ref<'root' | 'feature'>('root');
-const features        = ref<CbItem[]>([]);
-const selectedFeature = ref<number | null>(null);
-
-// Loaded test cases
-const rows    = ref<CbItem[]>([]);
-const loading = ref(false);
-const error   = ref('');
+const loading    = ref(false);
+const error      = ref('');
 const connection = ref('not tested');
+const activeMenuColumn = ref<QuerySortColumn | null>(null);
+const hoveredRowId     = ref<string | null>(null);
 
-// Inline selection state
-const checkedIds = ref<Set<string>>(new Set());
-const allChecked = computed(() =>
-  rows.value.length > 0 && rows.value.every((r) => checkedIds.value.has(String(r.id))),
+const sortableColumns: Array<{ key: QuerySortColumn; label: string }> = [
+  { key: 'cbId', label: 'CB ID' },
+  { key: 'name', label: 'Test Case Name' },
+  { key: 'automationStatus', label: 'Automation Status' },
+];
+
+const visibleRows = computed(() =>
+  sortAndFilterRows(
+    rows.value,
+    { column: sortColumn.value, direction: sortDirection.value },
+    { column: filterColumn.value, value: filterValue.value },
+  ),
 );
+
+const allChecked = computed(() =>
+  visibleRows.value.length > 0 && visibleRows.value.every((r) => checkedIds.value.has(String(r.id))),
+);
+
+function getStepsForRow(row: CbItem): string[] {
+  return row.steps ?? [];
+}
+
+function hasSteps(row: CbItem): boolean {
+  return (row.steps ?? []).length > 0;
+}
 
 // ── Init ────────────────────────────────────────────────────────────────────
 onMounted(async () => {
+  document.addEventListener('click', onDocumentClick);
   loadingRoot.value = true;
   rootError.value   = '';
   try {
@@ -50,6 +83,17 @@ onMounted(async () => {
   } finally {
     loadingRoot.value = false;
   }
+
+  // Re-emit cached rows so parent (ConfigurationView) gets selection context
+  // on remount without a full refetch.
+  if (rows.value.length > 0) {
+    emitImported(rows.value);
+    emit('selection-changed', [...checkedIds.value]);
+  }
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick);
 });
 
 // ── Handlers ────────────────────────────────────────────────────────────────
@@ -105,6 +149,34 @@ async function onFeatureChange() {
   }
 }
 
+/** Re-fetch rows for the current selection without resetting sort/filter/selection. */
+async function refresh() {
+  const val = selectedRoot.value;
+  if (!val || loading.value) return;
+
+  const colonIdx = val.indexOf(':');
+  const type = val.slice(0, colonIdx);
+  const id   = Number(val.slice(colonIdx + 1));
+
+  loading.value = true;
+  error.value   = '';
+  try {
+    if (type === 'set') {
+      const res = await api.getTestSetItems(id);
+      rows.value = res.items;
+      emitImported(res.items);
+    } else if (type === 'component' && selectedFeature.value) {
+      const res = await api.getChildrenItems(selectedFeature.value);
+      rows.value = res.items;
+      emitImported(res.items);
+    }
+  } catch {
+    error.value = 'Failed to refresh items from Codebeamer';
+  } finally {
+    loading.value = false;
+  }
+}
+
 function toggleRow(id: string, checked: boolean) {
   const next = new Set(checkedIds.value);
   checked ? next.add(id) : next.delete(id);
@@ -114,9 +186,38 @@ function toggleRow(id: string, checked: boolean) {
 
 function toggleAll(checked: boolean) {
   checkedIds.value = checked
-    ? new Set(rows.value.map((r) => String(r.id)))
+    ? new Set(visibleRows.value.map((r) => String(r.id)))
     : new Set();
   emit('selection-changed', [...checkedIds.value]);
+}
+
+function onDocumentClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('.sort-header-cell')) return;
+  activeMenuColumn.value = null;
+}
+
+function toggleSortMenu(column: QuerySortColumn) {
+  activeMenuColumn.value = activeMenuColumn.value === column ? null : column;
+}
+
+function setSort(column: QuerySortColumn, direction: SortDirection) {
+  sortColumn.value    = column;
+  sortDirection.value = direction;
+}
+
+function sortArrow(column: QuerySortColumn): string {
+  if (sortColumn.value !== column) return '↕';
+  return sortDirection.value === 'asc' ? '↑' : '↓';
+}
+
+function onFilterInput(column: QuerySortColumn, value: string) {
+  filterColumn.value = column;
+  filterValue.value = value;
+}
+
+function filterValueFor(column: QuerySortColumn): string {
+  return filterColumn.value === column ? filterValue.value : '';
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -194,6 +295,13 @@ function automationBadge(status: string | undefined): string {
     <!-- Status bar -->
     <div class="toolbar">
       <span class="connection-chip">Connection: {{ connection }}</span>
+      <button
+        type="button"
+        class="refresh-btn"
+        :disabled="loading || !selectedRoot"
+        @click="refresh"
+        title="Re-fetch test cases from Codebeamer (keeps sort, filter &amp; selection)"
+      >↺ Refresh</button>
       <span v-if="loading" class="loading-inline">Loading…</span>
       <template v-else-if="rows.length">
         <span>{{ rows.length }} test case(s) loaded</span>
@@ -216,17 +324,39 @@ function automationBadge(status: string | undefined): string {
                 title="Select / deselect all"
               />
             </th>
-            <th>CB ID</th>
-            <th>Test Case Name</th>
-            <th>Automation Status</th>
+            <th v-for="column in sortableColumns" :key="column.key" class="sort-header-cell">
+              <button type="button" class="sort-trigger" @click.stop="toggleSortMenu(column.key)">
+                <span>{{ column.label }}</span>
+                <span class="sort-arrow" aria-hidden="true">{{ sortArrow(column.key) }}</span>
+              </button>
+              <div v-if="activeMenuColumn === column.key" class="sort-menu" @click.stop>
+                <button type="button" class="sort-menu-item" @click="setSort(column.key, 'asc')">
+                  ↑ Ascending
+                </button>
+                <button type="button" class="sort-menu-item" @click="setSort(column.key, 'desc')">
+                  ↓ Descending
+                </button>
+                <label class="sort-filter-field">
+                  Filter name input
+                  <input
+                    type="text"
+                    :value="filterValueFor(column.key)"
+                    @input="onFilterInput(column.key, ($event.target as HTMLInputElement).value)"
+                    placeholder="Type to filter"
+                  />
+                </label>
+              </div>
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="row in rows"
+            v-for="row in visibleRows"
             :key="row.id"
             :class="{ 'row-selected': checkedIds.has(String(row.id)) }"
             @click.stop="toggleRow(String(row.id), !checkedIds.has(String(row.id)))"
+            @mouseenter="hoveredRowId = String(row.id)"
+            @mouseleave="hoveredRowId = null"
           >
             <td>
               <input
@@ -237,7 +367,19 @@ function automationBadge(status: string | undefined): string {
               />
             </td>
             <td><code>{{ row.id }}</code></td>
-            <td>{{ row.name }}</td>
+            <td class="tc-name-cell">
+              {{ row.name }}
+              <!-- Tooltip container -->
+              <div v-if="hoveredRowId === String(row.id)" class="steps-tooltip">
+                <div class="steps-tooltip-header">Steps:</div>
+                <ul v-if="hasSteps(row)" class="steps-list">
+                  <li v-for="(step, idx) in getStepsForRow(row)" :key="idx" class="step-item">
+                    {{ step }}
+                  </li>
+                </ul>
+                <div v-else class="no-steps-message">No steps available</div>
+              </div>
+            </td>
             <td>
               <span :class="['auto-badge', automationBadge(row.automation_status)]">
                 {{ row.automation_status || '—' }}
@@ -266,3 +408,73 @@ function automationBadge(status: string | undefined): string {
   </section>
 </template>
 
+<style scoped>
+.refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cyan, #22d3ee);
+  font: 600 12px 'JetBrains Mono', monospace;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+.refresh-btn:hover:not(:disabled) {
+  background: rgba(34, 211, 238, 0.1);
+}
+.refresh-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tc-name-cell {
+  position: relative;
+  max-width: 300px;
+  word-break: break-word;
+  overflow: visible;
+}
+
+.steps-tooltip {
+  position: absolute;
+  z-index: 1000;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  max-width: 400px;
+  max-height: 300px;
+  overflow-y: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.steps-tooltip-header {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #1f2937;
+}
+
+.steps-list {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.step-item {
+  margin-bottom: 6px;
+  color: #374151;
+}
+
+.no-steps-message {
+  color: #6b7280;
+  font-style: italic;
+  padding: 4px 0;
+}
+</style>

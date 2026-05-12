@@ -13,6 +13,15 @@ import { useSessionStore } from '../stores/session';
 import type { DeviceHost, ExecutionProfile, RunningRun, TestCase } from '../types/domain';
 import { validateRunConfiguration } from '../utils/validation';
 
+interface RunPreviewPayload {
+  runName: string;
+  testCount: number;
+  tests: Array<{ id: string; name?: string }>;
+  board: string;
+  host: string;
+  owner: string;
+}
+
 const router = useRouter();
 const dashboard = useDashboardStore();
 const session = useSessionStore();
@@ -37,6 +46,12 @@ const profile = reactive<ExecutionProfile>({
 
 const validation = computed(() => validateRunConfiguration(selectedIds.value, profile, selectedDevice.value));
 const invalidSteps = computed(() => validation.value.some((item) => !item.valid) ? [4] : []);
+const ownerName = computed(() => session.user?.name ?? session.user?.username ?? 'Unknown User');
+const runName = computed(() => `${profile.name}-${selectedIds.value.length}cases`);
+const selectedTestSummaries = computed(() => {
+  const byId = new Map(importedCases.value.map((item) => [item.id, item.name]));
+  return selectedIds.value.map((id) => ({ id, name: byId.get(id) }));
+});
 
 onMounted(async () => {
   if (dashboard.devices.length === 0) {
@@ -50,16 +65,15 @@ function mergeImported(cases: TestCase[]) {
   importedCases.value = [...byId.values()];
 }
 
-async function runTest() {
+async function runTest(payload: RunPreviewPayload) {
   if (!selectedDevice.value) return;
 
   starting.value = true;
   try {
-    const runName = `${profile.name}-${new Date().toISOString().slice(0, 19)}`;
     activeRun.value = await api.createRun(selectedIds.value, profile, selectedDevice.value, {
-      testRunName: runName,
-      description: `Triggered from Configuration page with ${selectedIds.value.length} selected cases`,
-      user: session.user?.name ?? session.user?.username ?? 'Unknown User',
+      testRunName: payload.runName,
+      description: `Triggered from Configuration page with ${payload.testCount} selected cases`,
+      user: payload.owner,
     });
 
     logs.value = [
@@ -88,8 +102,26 @@ async function runTest() {
 
     <CodebeamerQueryStep v-if="activeStep === 1" @imported="mergeImported" @selection-changed="selectedIds = $event" />
     <ExecutionProfileStep v-else-if="activeStep === 2" :model-value="profile" @update:model-value="Object.assign(profile, $event)" />
-    <DeviceSelectionStep v-else-if="activeStep === 3" :devices="dashboard.devices" :selected-device="selectedDevice" @select="selectedDevice = $event" />
-    <RunPreviewStep v-else-if="activeStep === 4" :selected-ids="selectedIds" :profile="profile" :device="selectedDevice" :validation="validation" :running="starting" @run="runTest" />
+    <DeviceSelectionStep
+      v-else-if="activeStep === 3"
+      :devices="dashboard.devices"
+      :selected-device="selectedDevice"
+      :loading="dashboard.loading"
+      :error="dashboard.error"
+      @select="selectedDevice = $event"
+    />
+    <RunPreviewStep
+      v-else-if="activeStep === 4"
+      :selected-ids="selectedIds"
+      :selected-tests="selectedTestSummaries"
+      :profile="profile"
+      :device="selectedDevice"
+      :validation="validation"
+      :owner-name="ownerName"
+      :run-name="runName"
+      :running="starting"
+      @run="runTest"
+    />
     <RealTimeMonitorStep v-else-if="activeStep === 5 && activeRun" :run="activeRun" :test-cases="importedCases" :logs="logs" @cancel="logs.push('cancel requested')" />
   </section>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useSearchStore } from '../stores/search';
 import { useSessionStore } from '../stores/session';
 import { useThemeStore } from '../stores/theme';
 import bosLogo from '../BOS_Logo_4E_RGB.avif';
@@ -9,12 +10,30 @@ const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const theme = useThemeStore();
+const search = useSearchStore();
 const navItems = [
   { label: 'Home', to: '/' },
   { label: 'Configuration', to: '/configuration' },
   { label: 'Run Monitor', to: '/monitor' },
 ];
 const activePath = computed(() => route.path);
+
+const searchInput = ref(search.query);
+
+function submitSearch() {
+  const q = searchInput.value.trim();
+  if (!q) return;
+  search.setQuery(q);
+  router.push({ path: '/', query: { q } });
+}
+
+function clearSearch() {
+  searchInput.value = '';
+  search.clear();
+  if (route.query.q) {
+    router.push({ path: route.path, query: { ...route.query, q: undefined } });
+  }
+}
 
 async function logout() {
   await session.logout();
@@ -43,7 +62,20 @@ async function logout() {
 
       <label class="global-search">
         <span aria-hidden="true">⌕</span>
-        <input placeholder="Search run ID, test case, board, Codebeamer item..." />
+        <input
+          v-model="searchInput"
+          placeholder="Search run ID, test case, board, host, owner, Codebeamer item…"
+          aria-label="Global search"
+          type="search"
+          @keyup.enter="submitSearch"
+        />
+        <button
+          v-if="searchInput"
+          type="button"
+          class="search-clear"
+          aria-label="Clear search"
+          @click="clearSearch"
+        >×</button>
       </label>
 
       <button class="theme-toggle" type="button" :aria-label="`Switch to ${theme.mode === 'dark' ? 'light' : 'dark'} mode`" @click="theme.toggleMode()">

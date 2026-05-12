@@ -1,0 +1,19 @@
+{
+  "board_id": "evk_49",
+  "pdu_port": "49",
+  "dram": "7500",
+  "console_cpu": "yic21_cpu",
+  "console_rt_cpu": "yic21_cpu_rt640",
+  "console_m7": "yic21_safe_m7",
+  "console_rt_m7": "yic21_safe_rt640",
+  "protocol": "usb",
+  "rasp_ip": "172.16.21.11",
+  "rasp_user": "pi",
+  "rasp_password": "pi",
+  "rasp_power_port": 8001,
+  "rasp_port_cpu": 7000,
+  "rasp_port_rt_cpu": 7001,
+  "rasp_port_m7": 7002,
+  "rasp_port_rt_m7": 7003,
+  "id": "evk_49"
+}
