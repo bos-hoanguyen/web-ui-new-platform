@@ -1,41 +1,31 @@
-SHELL := /bin/bash
-VENV := .venv
-PYTHON := $(VENV)/bin/python
-PIP := $(VENV)/bin/pip
-PYTEST := $(VENV)/bin/pytest
-NODE_VERSION := v22.15.1
-NODE_DIST := node-$(NODE_VERSION)-linux-x64
-NODE_ROOT := $(CURDIR)/.tools/node
-NODE_BIN := $(NODE_ROOT)/bin
-COREPACK := $(NODE_BIN)/corepack
-PNPM := PATH="$(NODE_BIN):$$PATH" $(COREPACK) pnpm
-FRONTEND_FILTER := @web-ui-new-platform/frontend
+.PHONY: docker-up docker-down backend-test backend-run frontend-dev frontend-build package
 
-.PHONY: bootstrap build test validate loop stable-check autonomous
+docker-up:
+	docker compose up --build
 
-bootstrap:
-	test -x $(NODE_BIN)/node || (mkdir -p .tools && curl -fsSL https://nodejs.org/dist/$(NODE_VERSION)/$(NODE_DIST).tar.xz -o /tmp/$(NODE_DIST).tar.xz && tar -xJf /tmp/$(NODE_DIST).tar.xz -C .tools && rm -rf $(NODE_ROOT) && mv .tools/$(NODE_DIST) $(NODE_ROOT))
-	test -d $(VENV) || python3 -m venv $(VENV)
-	$(PIP) install --upgrade pip
-	$(PIP) install -r apps/backend/requirements.txt -r apps/backend/requirements-dev.txt
-	$(PNPM) install
+docker-down:
+	docker compose down --remove-orphans
 
-build: bootstrap
-	$(PYTHON) -m compileall apps/backend/app
-	$(PNPM) --filter $(FRONTEND_FILTER) build
+backend-test:
+	cd backend && python -m compileall app && python -m pytest
 
-test: bootstrap
-	PYTHONPATH=apps/backend $(PYTEST) apps/backend/tests
-	$(PNPM) --filter $(FRONTEND_FILTER) test
+backend-run:
+	cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
-validate: build
-	PYTHONPATH=apps/backend $(PYTEST) apps/backend/tests/test_contract.py
-	$(PNPM) --filter $(FRONTEND_FILTER) validate
+frontend-dev:
+	cd frontend && npm run dev
 
-loop:
-	$(PYTHON) orchestration/loop/main_graph.py
+frontend-build:
+	cd frontend && npm run typecheck && npm run build
 
-stable-check: validate
-	@echo "Platform validation completed successfully"
+package:
+	cd .. && zip -r sqa-dashboard-platform-full-source.zip sqa-dashboard-platform-full -x '*/node_modules/*' '*/dist/*' '*/.venv/*' '*/__pycache__/*' '*/.pytest_cache/*' '*/.logs/*'
 
-autonomous: build test validate
+
+.PHONY: run-all run-all-no-docker
+
+run-all:
+	./scripts/run-all.sh
+
+run-all-no-docker:
+	./scripts/run-all.sh --skip-docker

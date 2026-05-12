@@ -183,3 +183,82 @@ Response:
 - The payload is intentionally mock-first until downstream schemas are finalized
 - `summary.value` is a string to support formatted counts without adding presentation logic to the client
 - `projects.completion` is an integer from `0` to `100`
+
+---
+
+## Codebeamer Component Roots
+
+**Endpoint**: `GET /cb/trackers/component-roots`
+
+**Purpose**: Return dynamic top-level component or suite roots from the configured Codebeamer feature tracker so the frontend can populate the Test Component selector without hardcoded names.
+
+**Query Parameters**:
+- `tracker_id` optional integer override for the feature tracker
+- `page_size` optional integer, defaults to `500`
+
+**Response**:
+```json
+{
+  "items": [
+    {
+      "id": 20,
+      "name": "AI models",
+      "child_count": 1
+    },
+    {
+      "id": 10,
+      "name": "BSP System",
+      "child_count": 1
+    }
+  ],
+  "total": 2
+}
+```
+
+**Notes**:
+- Uses direct Codebeamer `items/query` results so parent relationships are available.
+- The frontend should use each returned `id` with `GET /cb/items/children-items-in-item` to load the next level of features or direct test cases.
+---
+
+## Test Set Items (inline test case loading)
+
+**Endpoint**: `GET /cc/test-sets/items-in-test-set-id?test_set_id=<id>`
+
+**Purpose**: Return all test cases contained in a Codebeamer test set, enriched with automation status.
+
+**How it works**:
+1. Fetches the test set item via `GET /api/v3/items/{test_set_id}` to read the `"Test Cases"` custom field.
+2. The `"Test Cases"` field contains a nested table of `TrackerItemReference` rows.
+3. Concurrently queries all test cases from the feature tracker to build an automation-status index.
+4. Returns a flat list of `CbItem` with `id` (string), `name`, and `automation_status`.
+
+**Response**:
+```json
+{
+  "items": [
+    { "id": "80802", "name": "BOOTING_01_01", "automation_status": "Automated" },
+    { "id": "80803", "name": "BOOTING_01_02", "automation_status": "Non-Automatable" }
+  ],
+  "total": 664
+}
+```
+
+**Notes**:
+- Item `id` values are returned as **strings** so the frontend can distinguish test cases from feature/tracker items (numeric IDs).
+- Codebeamer's `GET /api/v3/items/{id}/children` returns empty for test set items; the correct path is via `customFields[name=="Test Cases"].values`.
+- The automation-status fetch uses the Codebeamer query API with sequential pagination to respect Codebeamer rate limits (HTTP 429).
+- Tracker IDs: Test Set tracker = `238839`, Feature/Test Case tracker = `238730`.
+
+---
+
+## Frontend: Configuration & Test Execution — Step 1 (Codebeamer Test Source)
+
+The `CodebeamerQueryStep` component renders test cases **inline** immediately after a Test Source is selected.
+
+**Test Source dropdown**:
+- **Test Set** group: lists all items from tracker `238839` (FC RC6, FC RC5, …)
+- **Test Component** group: lists top-level roots from `GET /cb/trackers/component-roots` — AI Models (14), BSP Safety (13), BSP Security (12), BSP System (32), SW Integration Test (2)
+
+**Inline table columns**: Select | CB ID | Test Case Name | Automation Status
+
+**Selection flow**: checked IDs are emitted via `selection-changed` → `ConfigurationView.selectedIds` → passed to Preview & run creation steps.

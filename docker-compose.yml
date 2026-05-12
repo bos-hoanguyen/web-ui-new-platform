@@ -1,27 +1,46 @@
-version: '3.9'
-
 services:
-  frontend:
-    image: node:20
-    working_dir: /app
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+  api:
+    build:
+      context: ./backend
+    container_name: sqa-dashboard-api
     environment:
-      # Proxy /api/* to the backend container — used by vite.config.ts server.proxy
-      API_PROXY_TARGET: "http://backend:8000"
-    volumes:
-      - ./apps/frontend:/app
-    ports:
-      - "5176:5173"
-    depends_on:
-      - backend
-
-  backend:
-    image: python:3.12
-    working_dir: /app
-    command: sh -c "pip install -r requirements.txt && uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    volumes:
-      - ./apps/backend:/app
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      SQA_ENV: docker
+      SQA_ALLOWED_ORIGINS: http://localhost:5150,http://127.0.0.1:5150,http://localhost:8080,http://127.0.0.1:8080
+      SQA_DATABASE_URL: /app/data/sqa_dashboard.db
+      # Middleware backend that wraps Codebeamer (APP_BACKEND_URL in web-ui-develop)
+      # Override via .env file or shell: SQA_APP_BACKEND_URL=http://172.16.11.6:8082
+      SQA_APP_BACKEND_URL: ${SQA_APP_BACKEND_URL:-}
+      # Direct Codebeamer REST API (optional, for query-test-cases endpoint)
+      # Override via .env file: SQA_CODEBEAMER_BASE_URL=http://cb.corp.bos-semi.com/cb
+      # Auth: use token OR username+password
+      SQA_CODEBEAMER_BASE_URL: ${SQA_CODEBEAMER_BASE_URL:-}
+      SQA_CODEBEAMER_TOKEN: ${SQA_CODEBEAMER_TOKEN:-}
+      SQA_CODEBEAMER_USERNAME: ${SQA_CODEBEAMER_USERNAME:-}
+      SQA_CODEBEAMER_PASSWORD: ${SQA_CODEBEAMER_PASSWORD:-}
+      # Tracker IDs (defaults match web-ui-develop)
+      SQA_CB_TEST_SET_TRACKER_ID: ${SQA_CB_TEST_SET_TRACKER_ID:-238839}
+      SQA_CB_FEATURE_TRACKER_ID: ${SQA_CB_FEATURE_TRACKER_ID:-238730}
     ports:
       - "8000:8000"
+    volumes:
+      - sqa-dashboard-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: sqa-dashboard-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${SQA_WEB_PORT:-5150}:80"
+
+volumes:
+  sqa-dashboard-data:
