@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Configuration with credentials
+config/config.json
+
+# Environment variables
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker
+docker-compose.override.yml
+
+# Runtime artifacts
+logs/
+*.log
+web_ui_output/*.json
+webUI/output/*.json
+script/pollux_executor_backup.py
+
+# OS
+.DS_Store
+Thumbs.db
+
+#Pollux
+PolluxTestManager/

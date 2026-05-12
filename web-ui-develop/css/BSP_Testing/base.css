@@ -1,0 +1,25 @@
+:root{
+  --gap: 25px;
+  --radius: 14px;
+  --border: #e5e7eb;
+
+  --padY: 120px;
+  --padX: 120px;
+
+  --topRatio: 0.32;
+  --midRatio: 0.63;
+  --botRatio: 0.15;
+
+  --historyW: 450px;
+}
+
+*{
+  box-sizing: border-box;
+}
+
+body{
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: #ffffff;
+  color: #111827;
+}
